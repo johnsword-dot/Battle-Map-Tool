@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>D&D Battle Map Gridder (Pro)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #1e1e26; color: #e0e0e0; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .controls { background: #2d2d3a; padding: 20px; border-radius: 12px; margin-bottom: 20px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); border: 1px solid #444; }
+        canvas { max-width: 90vw; border: 1px solid #555; background-color: #000; box-shadow: 0 0 20px rgba(0,0,0,0.5); margin-top: 10px; }
+        input, button { padding: 10px; border-radius: 6px; border: 1px solid #444; background: #3d3d4d; color: white; }
+        button { background: #27ae60; cursor: pointer; font-weight: bold; grid-column: span 2; transition: 0.2s; border: none; margin-top: 10px; }
+        button:hover { background: #2ecc71; }
+        label { font-size: 0.85em; text-transform: uppercase; letter-spacing: 1px; color: #bbb; margin-bottom: 5px; }
+        .control-group { display: flex; flex-direction: column; }
+        .full-width { grid-column: span 2; }
+    </style>
+</head>
+<body>
+
+    <h1>Map Grid Overlay</h1>
+
+    <div class="controls">
+        <div class="control-group full-width">
+            <label>1. Select Image</label>
+            <input type="file" id="upload" accept="image/*">
+        </div>
+        <div class="control-group">
+            <label>Grid Size (px)</label>
+            <input type="number" id="gridSize" value="70">
+        </div>
+        <div class="control-group">
+            <label>Line Opacity</label>
+            <input type="number" id="opacity" value="0.5" step="0.1" min="0" max="1">
+        </div>
+        <div class="control-group">
+            <label>X Offset (Nudge Left/Right)</label>
+            <input type="number" id="offsetX" value="0">
+        </div>
+        <div class="control-group">
+            <label>Y Offset (Nudge Up/Down)</label>
+            <input type="number" id="offsetY" value="0">
+        </div>
+        <div class="control-group">
+            <label>Line Color</label>
+            <input type="color" id="lineColor" value="#000000">
+        </div>
+        <div class="control-group">
+            <label>Line Thickness</label>
+            <input type="number" id="lineWidth" value="1" min="1" max="10">
+        </div>
+        <button id="downloadBtn">Download Gridded Map</button>
+    </div>
+
+    <canvas id="mapCanvas"></canvas>
+
+    <script>
+        const upload = document.getElementById('upload');
+        const canvas = document.getElementById('mapCanvas');
+        const ctx = canvas.getContext('2d');
+        const inputs = ['gridSize', 'lineColor', 'opacity', 'offsetX', 'offsetY', 'lineWidth'];
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        let img = new Image();
+
+        // Listen for changes on all inputs
+        inputs.forEach(id => {
+            document.getElementById(id).addEventListener('input', drawMap);
+        });
+
+        upload.addEventListener('change', (e) => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                img.onload = () => {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    drawMap();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        });
+
+        function drawMap() {
+            if (!img.src) return;
+
+            // Reset and draw base image
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+
+            // Get current values
+            const size = parseInt(document.getElementById('gridSize').value) || 70;
+            const color = document.getElementById('lineColor').value;
+            const alpha = parseFloat(document.getElementById('opacity').value);
+            const offX = parseInt(document.getElementById('offsetX').value) || 0;
+            const offY = parseInt(document.getElementById('offsetY').value) || 0;
+            const weight = parseInt(document.getElementById('lineWidth').value) || 1;
+
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = alpha;
+            ctx.lineWidth = weight;
+
+            ctx.beginPath();
+            
+            // Draw Vertical Lines (incorporating Offset X)
+            // We start one grid-size before zero to ensure the grid covers the whole screen when nudged
+            for (let x = (offX % size); x <= canvas.width; x += size) {
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+            }
+
+            // Draw Horizontal Lines (incorporating Offset Y)
+            for (let y = (offY % size); y <= canvas.height; y += size) {
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+            }
+            
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+        }
+
+        downloadBtn.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = 'battle-map-gridded.png';
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        });
+    </script>
+</body>
+</html>
